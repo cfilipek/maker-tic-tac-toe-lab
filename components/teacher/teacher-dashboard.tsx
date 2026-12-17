@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ChevronDown, LogOut, Trash2 } from 'lucide-react'
+import { Check, ChevronDown, Copy, LogOut, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import {
@@ -169,6 +169,59 @@ function GroupDetail({ group }: { group: GroupSummary }) {
   )
 }
 
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    const field = document.createElement('textarea')
+    field.value = text
+    field.setAttribute('readonly', '')
+    field.style.position = 'fixed'
+    field.style.opacity = '0'
+    document.body.appendChild(field)
+    field.select()
+    const ok = document.execCommand('copy')
+    document.body.removeChild(field)
+    return ok
+  }
+}
+
+function CopyCodeButton({ code, groupName }: { code: string; groupName: string }) {
+  const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
+
+  async function handleCopy() {
+    const ok = await copyText(code)
+    setStatus(ok ? 'copied' : 'failed')
+    window.setTimeout(() => setStatus('idle'), 2000)
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleCopy}
+      aria-label={`Copy group code ${code} for ${groupName}`}
+      className={cn(
+        'flex items-center justify-between gap-3 border-t px-4 py-3 text-left transition-colors hover:bg-muted sm:w-44 sm:flex-col sm:items-start sm:justify-center sm:gap-1 sm:border-t-0 sm:border-l',
+        status === 'copied' && 'bg-accent hover:bg-accent',
+      )}
+    >
+      <span className="text-xs text-muted-foreground">Group code</span>
+      <span className="flex items-center gap-2">
+        <span className="font-mono text-base font-semibold tracking-wider">{code}</span>
+        {status === 'copied' ? (
+          <Check className="size-4 text-foreground" aria-hidden="true" />
+        ) : (
+          <Copy className="size-4 text-muted-foreground" aria-hidden="true" />
+        )}
+      </span>
+      <span role="status" aria-live="polite" className="text-xs font-medium">
+        {status === 'copied' ? 'Copied!' : status === 'failed' ? 'Press Ctrl+C to copy' : <span className="sr-only">Ready</span>}
+      </span>
+    </button>
+  )
+}
+
 function GroupRow({ group }: { group: GroupSummary }) {
   const [open, setOpen] = useState(false)
   const done = group.completedSteps.length
@@ -179,11 +232,12 @@ function GroupRow({ group }: { group: GroupSummary }) {
 
   return (
     <li className="overflow-hidden rounded-xl border bg-card">
+      <div className="flex flex-col sm:flex-row sm:items-stretch">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="grid w-full gap-3 p-4 text-left md:grid-cols-12 md:items-center"
+        className="grid flex-1 gap-3 p-4 text-left md:grid-cols-12 md:items-center"
       >
         <div className="md:col-span-4">
           <p className="font-heading text-lg font-bold">{group.groupName}</p>
@@ -209,7 +263,7 @@ function GroupRow({ group }: { group: GroupSummary }) {
           </span>
         </div>
         <div className="text-xs text-muted-foreground md:col-span-2">
-          <p className="font-mono">{group.joinCode}</p>
+          <p>Last active</p>
           <p>{formatTime(group.updatedAt)}</p>
         </div>
         <ChevronDown
@@ -217,6 +271,8 @@ function GroupRow({ group }: { group: GroupSummary }) {
           aria-hidden="true"
         />
       </button>
+        <CopyCodeButton code={group.joinCode} groupName={group.groupName} />
+      </div>
       {open && <GroupDetail group={group} />}
     </li>
   )
